@@ -1,0 +1,39 @@
+services:
+  crdb1: &crdb
+    image: cockroachdb/cockroach:v23.1.30
+    hostname: crdb1
+    command: start --insecure --join=crdb1,crdb2,crdb3
+    volumes: ["crdb1-data:/cockroach/cockroach-data"]
+    ports: ["8080:8080"]          # DB Console
+  crdb2:
+    <<: *crdb
+    hostname: crdb2
+    volumes: ["crdb2-data:/cockroach/cockroach-data"]
+    ports: ["8081:8080"]
+  crdb3:
+    <<: *crdb
+    hostname: crdb3
+    volumes: ["crdb3-data:/cockroach/cockroach-data"]
+    ports: ["8082:8080"]
+  crdb4:
+    <<: *crdb
+    hostname: crdb4
+    volumes: ["crdb4-data:/cockroach/cockroach-data"]
+    ports: ["8083:8080"]
+  init:
+    image: cockroachdb/cockroach:v23.1.30
+    depends_on: [crdb1, crdb2, crdb3, crdb4]
+    restart: "no"
+    volumes: ["./schema.sql:/schema.sql", "./scripts/split.sql:/split.sql"]
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        cockroach init --insecure --host=crdb1 || true
+        until cockroach sql --insecure --host=crdb1 -f /schema.sql; do sleep 2; done
+        cockroach sql --insecure --host=crdb1 -f /split.sql || true
+  haproxy:
+    image: haproxy:2.8
+    depends_on: [crdb1, crdb2, crdb3, crdb4]
+    volumes: ["./haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro"]
+    ports: ["26257:26257", "8404:8404"]   # SQL entrypoint, HAProxy stats
+volumes: {crdb1-data: {}, crdb2-data: {}, crdb3-data: {}, crdb4-data: {}}
