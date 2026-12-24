@@ -37,7 +37,7 @@ def run_tx(fn, max_retries: int = 10):
         try:
             with pool.connection() as conn:
                 return fn(conn)
-        except (errors.TransactionRollback, Retry) as e:   # includes 40001
+        except (errors.SerializationFailure, errors.TransactionRollback, Retry) as e:
             last, kind = e, "serialization/conflict"
         except (PoolTimeout, psycopg.OperationalError, psycopg.InterfaceError) as e:
             last, kind = e, "connection"
